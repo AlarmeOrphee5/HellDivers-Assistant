@@ -1,0 +1,52 @@
+{
+  "commands": [
+    {
+      "name": "map",
+      "description": "Affiche la carte du conflit galactique actuelle",
+      "handler": "map"
+    },
+    {
+      "name": "dispatches",
+      "description": "Affiche les derniers messages du Haut Commandement",
+      "handler": "dispatches"
+    },
+    {
+      "name": "ordre",
+      "description": "Affiche l'ordre majeur en cours",
+      "handler": "ordre"
+    },
+    {
+      "name": "planete",
+      "description": "Infos sur une planète spécifique",
+      "handler": "planete",
+      "options": [
+        {
+          "name": "nom",
+          "description": "Nom de la planète",
+          "type": 3,
+          "required": true
+        }
+      ]
+    },
+    {
+      "name": "status",
+      "description": "Statut du bot et santé API",
+      "handler": "status"
+    },
+    {
+      "name": "help",
+      "description": "Liste toutes les commandes disponibles",
+      "handler": "help"
+    },
+    {
+      "name": "reload",
+      "description": "Recharge la configuration et vide le cache API",
+      "handler": "reload"
+    },
+    {
+      "name": "restart",
+      "description": "Redémarre complètement le bot",
+      "handler": "restart"
+    }
+  ]
+}

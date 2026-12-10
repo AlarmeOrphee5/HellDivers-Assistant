@@ -1,0 +1,20 @@
+{
+  "nom_salon": "",
+  "token": "",
+  "chemins": {
+    "memoire": "./data/memoire.json",
+    "logs": "./logs/logs.txt",
+    "fondImage": "./image/base.png",
+    "imageGeneree": "./image/mapconflit.png"
+  },
+  "couleursFaction": {
+    "Humans": "0x4CAF50FF",
+    "Automaton": "0xD32F2FFF",
+    "Terminids": "0xFBC02DFF",
+    "Illuminate": "0x2196F3FF"
+  },
+  "parametresImage": {
+    "rayon": 10,
+    "tailleImage": 1400
+  }
+}

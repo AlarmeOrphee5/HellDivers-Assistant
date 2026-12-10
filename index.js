@@ -1,0 +1,98 @@
+// Point d'entrée - Architecture modulaire
+const { Client, GatewayIntentBits, time, TimestampStyles } = require('discord.js');
+const config = require('./config.json');
+
+// Modules
+const { startCacheCleanup, faireRequete } = require('./api');
+const { creerBot, MessageMapComflit, MessageDispatchesST, OrdrePrioritaireST } = require('./discord');
+const { creerLogs, logger, logError } = require('./logger');
+const { lireMemoire, ecrireMemoire } = require('./memory');
+const { genererImageGalaxie } = require('./galaxy');
+const { planifierMessage } = require('./cron');
+const { validateConfig } = require('./config-schema');
+
+// Logger principal pour index.js
+const log = logger.child({ module: 'index' });
+
+// Valider la config au démarrage
+const CONFIG = validateConfig(config);
+
+log.info({ 
+    node_version: process.version,
+    platform: process.platform,
+    pid: process.pid
+}, 'Bot démarré');
+
+// Gestionnaires d'erreurs globaux simples
+process.on('unhandledRejection', (reason) => {
+    logError(log, reason, { type: 'unhandled_rejection' });
+});
+
+process.on('uncaughtException', (err) => {
+    logError(log, err, { type: 'uncaught_exception' });
+    setTimeout(() => process.exit(1), 1000);
+});
+
+process.on('SIGINT', () => {
+    log.info('SIGINT reçu - arrêt');
+    process.exit(0);
+});
+
+process.on('SIGTERM', () => {
+    log.info('SIGTERM reçu - arrêt');
+    process.exit(0);
+});
+
+// Démarrer le nettoyage du cache
+startCacheCleanup(CONFIG.cacheCleanupIntervalMs);
+
+// Fonction de conversion texte Discord
+function convertirTexteDiscord(texte) {
+    return texte
+        .replace(/<i(?:=[^>]*)?>/g, '*')
+        .replace(/<\/i>/g, '*')
+        .replace(/<b>/g, '**')
+        .replace(/<\/b>/g, '**');
+}
+
+// Créer et démarrer le bot
+const bot = creerBot(CONFIG, { 
+    lireMemoire, 
+    ecrireMemoire, 
+    creerLogs, 
+    convertirTexteDiscord,
+    genererImageGalaxie
+});
+
+// Gérer les interactions slash
+bot.on('interactionCreate', async (interaction) => {
+    const { handleInteraction } = require('./commands');
+    
+    if (interaction.isChatInputCommand()) {
+        await handleInteraction(interaction, CONFIG, creerLogs);
+    } else if (interaction.isAutocomplete()) {
+        const { loadCommands } = require('./commands');
+        const commands = loadCommands();
+        const cmdDef = commands.find(c => c.name === interaction.commandName);
+        
+        if (cmdDef && cmdDef.handler === 'planete') {
+            const { commandHandlers } = require('./commands');
+            const handler = commandHandlers.planeteAutocomplete;
+            if (handler) {
+                try {
+                    await handler(interaction, CONFIG);
+                } catch (error) {
+                    logError(log, error, { type: 'autocomplete', command: interaction.commandName });
+                    await interaction.respond([]);
+                }
+            }
+        } else {
+            await interaction.respond([]);
+        }
+    }
+});
+
+bot.login(CONFIG.parametresDiscord.token).catch(err => {
+    logError(log, err, { type: 'discord_login' });
+    process.exit(1);
+});
