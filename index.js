@@ -1,5 +1,5 @@
 // Point d'entrée - Architecture modulaire
-const { Client, GatewayIntentBits, time, TimestampStyles } = require('discord.js');
+const { Client, GatewayIntentBits, time, TimestampStyles, EmbedBuilder, ButtonBuilder, ButtonStyle, ActionRowBuilder } = require('discord.js');
 const config = require('./config.json');
 
 // Modules
@@ -67,14 +67,14 @@ const bot = creerBot(CONFIG, {
 // Gérer les interactions slash
 bot.on('interactionCreate', async (interaction) => {
     const { handleInteraction } = require('./commands');
-    
+
     if (interaction.isChatInputCommand()) {
         await handleInteraction(interaction, CONFIG, creerLogs);
     } else if (interaction.isAutocomplete()) {
         const { loadCommands } = require('./commands');
         const commands = loadCommands();
         const cmdDef = commands.find(c => c.name === interaction.commandName);
-        
+
         if (cmdDef && cmdDef.handler === 'planete') {
             const { commandHandlers } = require('./commands');
             const handler = commandHandlers.planeteAutocomplete;
@@ -89,8 +89,53 @@ bot.on('interactionCreate', async (interaction) => {
         } else {
             await interaction.respond([]);
         }
+    } else if (interaction.isButton()) {
+        if (interaction.customId === 'refresh_map') {
+            await handleRefreshMap(interaction, CONFIG);
+        }
     }
 });
+
+async function handleRefreshMap(interaction, CONFIG) {
+    const { createChildLogger, logError } = require('./logger');
+    const log = createChildLogger('refresh_map');
+    const { faireRequete } = require('./api');
+    const { genererImageGalaxie } = require('./galaxy');
+
+    await interaction.deferUpdate();
+
+    try {
+        const faireRequeteWrapper = async (endpoint, CONFIG, options = {}) => {
+            return faireRequete(endpoint, CONFIG, options);
+        };
+
+        const imagePath = await genererImageGalaxie(CONFIG, faireRequeteWrapper);
+
+        const embed = new EmbedBuilder()
+            .setTitle('🗺️ Carte du Conflit Galactique')
+            .setDescription('Positions actuelles des planètes par faction')
+            .setColor(0x1A1A2E)
+            .setImage('attachment://galaxyMap.png')
+            .setFooter({ text: 'HellDivers Assistant • Données: api.helldivers2.dev' })
+            .setTimestamp();
+
+        const refreshButton = new ButtonBuilder()
+            .setCustomId('refresh_map')
+            .setLabel('🔄 Actualiser')
+            .setStyle(ButtonStyle.Primary);
+
+        const row = new ActionRowBuilder().addComponents(refreshButton);
+
+        await interaction.editReply({
+            embeds: [embed],
+            files: [{ attachment: imagePath, name: 'galaxyMap.png' }],
+            components: [row]
+        });
+    } catch (error) {
+        logError(log, error, { type: 'refresh_map' });
+        await interaction.followUp({ content: 'Erreur lors de la régénération de la carte', ephemeral: true });
+    }
+}
 
 bot.login(CONFIG.parametresDiscord.token).catch(err => {
     logError(log, err, { type: 'discord_login' });

@@ -1,6 +1,6 @@
 const fs = require('fs');
 const path = require('path');
-const { SlashCommandBuilder, EmbedBuilder } = require('discord.js');
+const { SlashCommandBuilder, EmbedBuilder, ButtonBuilder, ButtonStyle, ActionRowBuilder } = require('discord.js');
 const { faireRequete } = require('./api');
 const { genererImageGalaxie } = require('./galaxy');
 const { lireMemoire } = require('./memory');
@@ -117,10 +117,10 @@ function formatNumber(num) {
 
 async function mapCommand(interaction, CONFIG, log, faireRequeteWrapper) {
     await interaction.deferReply();
-    
+
     try {
         const imagePath = await genererImageGalaxie(CONFIG, faireRequeteWrapper);
-        
+
         const embed = new EmbedBuilder()
             .setTitle('🗺️ Carte du Conflit Galactique')
             .setDescription('Positions actuelles des planètes par faction')
@@ -128,10 +128,18 @@ async function mapCommand(interaction, CONFIG, log, faireRequeteWrapper) {
             .setImage('attachment://galaxyMap.png')
             .setFooter({ text: 'HellDivers Assistant • Données: api.helldivers2.dev' })
             .setTimestamp();
-        
+
+        const refreshButton = new ButtonBuilder()
+            .setCustomId('refresh_map')
+            .setLabel('🔄 Actualiser')
+            .setStyle(ButtonStyle.Primary);
+
+        const row = new ActionRowBuilder().addComponents(refreshButton);
+
         await interaction.editReply({
             embeds: [embed],
-            files: [{ attachment: imagePath, name: 'galaxyMap.png' }]
+            files: [{ attachment: imagePath, name: 'galaxyMap.png' }],
+            components: [row]
         });
     } catch (error) {
         throw new Error(`Échec génération carte: ${error.message}`);
