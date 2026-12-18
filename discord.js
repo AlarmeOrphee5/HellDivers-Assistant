@@ -113,8 +113,8 @@ function creerBot(CONFIG, { lireMemoire, ecrireMemoire, creerLogs, convertirText
         }
 
         const actions = {
-            dispatches: () => MessageDispatchesST(channelMessage, CONFIG, lireMemoire, ecrireMemoire, convertirTexteDiscord, true),
-            assignments: () => OrdrePrioritaireST(channelMessage, CONFIG, lireMemoire, ecrireMemoire, true),
+            dispatches: () => MessageDispatchesST(channelMessage, CONFIG, lireMemoire, ecrireMemoire, convertirTexteDiscord, false),
+            assignments: () => OrdrePrioritaireST(channelMessage, CONFIG, lireMemoire, ecrireMemoire, false),
             mapConflit: () => MessageMapComflit(channelMessage, CONFIG, faireRequete, false)
         };
 

@@ -1,22 +1,107 @@
 const sharp = require('sharp');
 const fs = require('fs').promises;
+const fsSync = require('fs');
+const path = require('path');
+const opentype = require('opentype.js');
+
+/**
+ * Chemins candidats pour la police du texte, testés dans l'ordre.
+ * Tu peux forcer une police avec la variable d'environnement LEGENDE_FONT,
+ * ou déposer un fichier DejaVuSans.ttf dans ./fonts à côté de ce fichier.
+ */
+const FONT_CANDIDATES = [
+    process.env.LEGENDE_FONT,
+    path.join(__dirname, 'fonts', 'DejaVuSans.ttf'),
+    'C:\\Windows\\Fonts\\segoeui.ttf',
+    'C:\\Windows\\Fonts\\arial.ttf',
+    '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf',
+    '/Library/Fonts/Arial.ttf',
+    '/System/Library/Fonts/Supplemental/Arial.ttf'
+].filter(Boolean);
+
+let fontCache; // undefined = pas encore cherché, null = introuvable
+
+/**
+ * Charge la première police trouvée (mise en cache)
+ */
+function chargerPolice() {
+    if (fontCache !== undefined) return fontCache;
+
+    fontCache = null;
+    for (const chemin of FONT_CANDIDATES) {
+        try {
+            if (!fsSync.existsSync(chemin)) continue;
+            const buf = fsSync.readFileSync(chemin);
+            const arrayBuffer = buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength);
+            fontCache = opentype.parse(arrayBuffer);
+            console.log(`[image.js] Police chargée : ${chemin}`);
+            break;
+        } catch (err) {
+            console.warn(`[image.js] Police illisible (${chemin}) : ${err.message}`);
+        }
+    }
+
+    if (!fontCache) {
+        console.warn('[image.js] Aucune police trouvée, le texte risque de ne pas s\'afficher.');
+    }
+    return fontCache;
+}
+
+/**
+ * Convertit une couleur en { hex: '#rrggbb', alpha: '0.00'..'1.00' }.
+ * Formats acceptés :
+ *  - nombre 0xRRGGBBAA
+ *  - string "RRGGBB" ou "RRGGBBAA" (avec ou sans '#'), ou "0xRRGGBB" / "0xRRGGBBAA", opaque si pas d'alpha
+ */
+function parseCouleur(color) {
+    let rgb;
+    let a;
+
+    if (typeof color === 'string') {
+        // Gérer le préfixe "0x" éventuel
+        let s = color.replace('#', '');
+        if (s.startsWith('0x') || s.startsWith('0X')) {
+            s = s.slice(2);
+        }
+        rgb = parseInt(s.slice(0, 6).padStart(6, '0'), 16);
+        a = s.length >= 8 ? parseInt(s.slice(6, 8), 16) : 255;
+    } else {
+        rgb = (color >>> 8) & 0xFFFFFF;
+        a = color & 0xFF;
+    }
+
+    return {
+        hex: '#' + rgb.toString(16).padStart(6, '0'),
+        alpha: (a / 255).toFixed(2)
+    };
+}
+
+/**
+ * Échappe les caractères spéciaux XML pour le texte injecté dans le SVG
+ */
+function escapeXml(str) {
+    return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&apos;');
+}
 
 /**
  * Dessine un cercle plein via SVG overlay
  */
 function createCircleSVG(x, y, radius, color) {
-    const hexColor = '#' + color.toString(16).padStart(6, '0');
-    const alpha = ((color >> 24) & 0xFF) / 255;
-    return `<circle cx="${x}" cy="${y}" r="${radius}" fill="${hexColor}" fill-opacity="${alpha.toFixed(2)}" />`;
+    const { hex, alpha } = parseCouleur(color);
+    return `<circle cx="${x}" cy="${y}" r="${radius}" fill="${hex}" fill-opacity="${alpha}" />`;
 }
 
 /**
  * Dessine un rectangle plein via SVG overlay
  */
 function createRectSVG(x, y, width, height, color) {
-    const hexColor = '#' + color.toString(16).padStart(6, '0');
-    const alpha = ((color >> 24) & 0xFF) / 255;
-    return `<rect x="${x}" y="${y}" width="${width}" height="${height}" fill="${hexColor}" fill-opacity="${alpha.toFixed(2)}" />`;
+    const { hex, alpha } = parseCouleur(color);
+    return `<rect x="${x}" y="${y}" width="${width}" height="${height}" fill="${hex}" fill-opacity="${alpha}" />`;
 }
 
 /**
@@ -27,15 +112,24 @@ function createSquareSVG(x, y, size, color) {
 }
 
 /**
- * Dessine du texte via SVG overlay
+ * Dessine du texte via SVG overlay.
+ * Le texte est converti en tracé vectoriel (<path>) avec opentype.js :
+ * le rendu ne dépend plus des polices système vues par librsvg.
+ * Si aucune police n'est trouvée, repli sur une balise <text> classique.
  */
 function createTextSVG(x, y, text, fontSize = 32, color = 0xFFFFFFFF) {
-    const hexColor = '#' + color.toString(16).padStart(6, '0');
-    const alpha = ((color >> 24) & 0xFF) / 255;
-    // Use a more robust font stack with explicit DejaVu Sans and fallbacks
-    // No double quotes inside to avoid XML parsing issues
-    const fontFamily = 'DejaVu Sans, DejaVuSans, Noto Sans, Liberation Sans, Arial Unicode MS, Segoe UI, Roboto, Helvetica Neue, Arial, sans-serif';
-    return `<text x="${x}" y="${y + fontSize * 0.75}" font-family="${fontFamily}" font-size="${fontSize}" fill="${hexColor}" fill-opacity="${alpha.toFixed(2)}">${text}</text>`;
+    const { hex, alpha } = parseCouleur(color);
+    const baseline = y + fontSize * 0.75;
+    const font = chargerPolice();
+
+    if (font) {
+        const tracé = font.getPath(String(text), x, baseline, fontSize);
+        const d = tracé.toPathData(2);
+        return `<path d="${d}" fill="${hex}" fill-opacity="${alpha}" />`;
+    }
+
+    const fontFamily = 'DejaVu Sans, Liberation Sans, Verdana, Arial, Helvetica, sans-serif';
+    return `<text x="${x}" y="${baseline}" font-family="${fontFamily}" font-size="${fontSize}" fill="${hex}" fill-opacity="${alpha}">${escapeXml(text)}</text>`;
 }
 
 /**
@@ -50,8 +144,9 @@ function createOverlaySVG(width, height, elements) {
  * Dessine les planètes (cercles) sur l'image de base
  */
 async function dessinerPlanetes(imageBuffer, planetes, rayon, outputPath) {
+    const { width, height } = await sharp(imageBuffer).metadata();
     const elements = planetes.map(p => createCircleSVG(p.x, p.y, rayon, p.couleur));
-    const overlaySVG = createOverlaySVG(1, 1, elements); // width/height will be set by Sharp
+    const overlaySVG = createOverlaySVG(width, height, elements);
 
     return sharp(imageBuffer)
         .composite([{
@@ -72,7 +167,7 @@ async function dessinerLegende(imageBuffer, couleursFaction, imageWidth, imageHe
     const fontSize = 28;
 
     const legendeItems = [
-        { cle: 'Humans', label: 'Libéré' },
+        { cle: 'Humans', label: 'Humains' },
         { cle: 'Terminids', label: 'Terminides' },
         { cle: 'Automaton', label: 'Automatons' },
         { cle: 'Illuminate', label: 'Poulpes' }
@@ -91,18 +186,17 @@ async function dessinerLegende(imageBuffer, couleursFaction, imageWidth, imageHe
 
     for (let i = 0; i < legendeItems.length; i++) {
         const item = legendeItems[i];
-        const couleurHex = couleursFaction[item.cle];
-        
-        if (!couleurHex) continue;
+        const couleur = couleursFaction[item.cle];
 
-        const couleur = typeof couleurHex === 'string' ? parseInt(couleurHex, 16) : couleurHex;
+        if (couleur === undefined || couleur === null || couleur === '') continue;
+
         const y = startY + i * espaceVertical;
         const xCarre = startX;
         const xTexte = startX + tailleCarre + espaceHorizontal;
 
         // Carré de couleur
         elements.push(createSquareSVG(xCarre, y, tailleCarre, couleur));
-        
+
         // Texte en blanc
         elements.push(createTextSVG(xTexte, y, item.label, fontSize, 0xFFFFFFFF));
     }
@@ -140,7 +234,7 @@ async function genererImageGalaxieComplete(baseImagePath, planetes, couleursFact
     const fontSize = 28;
 
     const legendeItems = [
-        { cle: 'Humans', label: 'Libéré' },
+        { cle: 'Humans', label: 'Humains' },
         { cle: 'Terminids', label: 'Terminides' },
         { cle: 'Automaton', label: 'Automatons' },
         { cle: 'Illuminate', label: 'Poulpes' }
@@ -157,11 +251,10 @@ async function genererImageGalaxieComplete(baseImagePath, planetes, couleursFact
 
     for (let i = 0; i < legendeItems.length; i++) {
         const item = legendeItems[i];
-        const couleurHex = couleursFaction[item.cle];
-        
-        if (!couleurHex) continue;
+        const couleur = couleursFaction[item.cle];
 
-        const couleur = typeof couleurHex === 'string' ? parseInt(couleurHex, 16) : couleurHex;
+        if (couleur === undefined || couleur === null || couleur === '') continue;
+
         const y = startY + i * espaceVertical;
         const xCarre = startX;
         const xTexte = startX + tailleCarre + espaceHorizontal;
