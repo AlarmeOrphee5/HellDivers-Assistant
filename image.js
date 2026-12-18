@@ -12,11 +12,13 @@ const opentype = require('opentype.js');
 const FONT_CANDIDATES = [
     process.env.LEGENDE_FONT,
     path.join(__dirname, 'fonts', 'DejaVuSans.ttf'),
-    'C:\\Windows\\Fonts\\segoeui.ttf',
-    'C:\\Windows\\Fonts\\arial.ttf',
-    '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf',
-    '/Library/Fonts/Arial.ttf',
-    '/System/Library/Fonts/Supplemental/Arial.ttf'
+    // Chemains spécifiques selon le système d'exploitation
+    ...(process.platform === 'win32'
+        ? ['C:\\Windows\\Fonts\\segoeui.ttf', 'C:\\Windows\\Fonts\\arial.ttf']
+        : process.platform === 'darwin'
+        ? ['/System/Library/Fonts/Sidebar/Arial.ttf', '/System/Library/Fonts/LastResort.ttf']
+        : ['/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf', '/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf']
+    ),
 ].filter(Boolean);
 
 let fontCache; // undefined = pas encore cherché, null = introuvable
