@@ -10,14 +10,16 @@ const opentype = require('opentype.js');
  * ou déposer un fichier DejaVuSans.ttf dans ./fonts à côté de ce fichier.
  */
 const FONT_CANDIDATES = [
+    // 1. Variable d'environnement (optionnel, pour forcer une police)
     process.env.LEGENDE_FONT,
-    path.join(__dirname, 'fonts', 'DejaVuSans.ttf'),
-    // Chemains spécifiques selon le système d'exploitation
+    // 2. Police locale dans le projet (ce qui garantit que cela fonctionne)
+    path.join(__dirname, 'fonts', 'Arial.ttf'),
+    // 3. Autres chemins de secours selon les plateformes
     ...(process.platform === 'win32'
         ? ['C:\\Windows\\Fonts\\segoeui.ttf', 'C:\\Windows\\Fonts\\arial.ttf']
         : process.platform === 'darwin'
         ? ['/System/Library/Fonts/Sidebar/Arial.ttf', '/System/Library/Fonts/LastResort.ttf']
-        : ['/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf', '/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf']
+        : ['/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf']
     ),
 ].filter(Boolean);
 
