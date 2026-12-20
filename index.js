@@ -92,9 +92,55 @@ bot.on('interactionCreate', async (interaction) => {
     } else if (interaction.isButton()) {
         if (interaction.customId === 'refresh_map') {
             await handleRefreshMap(interaction, CONFIG);
+        } else if (interaction.customId === 'refresh_ordre') {
+            await handleRefreshOrdre(interaction, CONFIG);
+        } else if (interaction.customId === 'refresh_dispatch') {
+            await handleRefreshDispatch(interaction, CONFIG);
         }
     }
 });
+
+async function handleRefreshDispatch(interaction, CONFIG) {
+    const { createChildLogger, logError } = require('./logger');
+    const log = createChildLogger('refresh_dispatch');
+    const { faireRequete } = require('./api');
+    const { createDispatchesPayload } = require('./commands');
+
+    await interaction.deferUpdate();
+
+    try {
+        const obj = await faireRequete('dispatches', CONFIG, {
+            cacheTtlMs: CONFIG.api.cacheTtlMs.dispatches
+        });
+
+        const payload = createDispatchesPayload(obj);
+        await interaction.editReply(payload);
+    } catch (error) {
+        logError(log, error, { type: 'refresh_dispatch' });
+        await interaction.followUp({ content: 'Erreur lors de l\'actualisation des messages', ephemeral: true });
+    }
+}
+
+async function handleRefreshOrdre(interaction, CONFIG) {
+    const { createChildLogger, logError } = require('./logger');
+    const log = createChildLogger('refresh_ordre');
+    const { faireRequete } = require('./api');
+    const { createOrdrePayload } = require('./commands');
+
+    await interaction.deferUpdate();
+
+    try {
+        const obj = await faireRequete('assignments', CONFIG, {
+            cacheTtlMs: CONFIG.api.cacheTtlMs.assignments
+        });
+
+        const payload = createOrdrePayload(obj);
+        await interaction.editReply(payload);
+    } catch (error) {
+        logError(log, error, { type: 'refresh_ordre' });
+        await interaction.followUp({ content: 'Erreur lors de l\'actualisation de l\'ordre majeur', ephemeral: true });
+    }
+}
 
 async function handleRefreshMap(interaction, CONFIG) {
     const { createChildLogger, logError } = require('./logger');

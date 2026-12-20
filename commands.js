@@ -115,6 +115,25 @@ function formatNumber(num) {
     return num.toString();
 }
 
+/**
+ * Extrait le message d'un dispatch en privilégiant le français (fr-FR),
+ * puis tombe sur en-US si nécessaire.
+ * Gère à la fois la forme simple (string) et la forme localisée (objet).
+ * Nettoie également les balises HTML <span data-ah="..."> injectées par l'API.
+ */
+function getLocalizedDispatchMessage(message) {
+    let text;
+    if (typeof message === 'string') {
+        text = message;
+    } else if (message && typeof message === 'object') {
+        text = message['fr-FR'] || message['en-US'] || JSON.stringify(message);
+    } else {
+        text = String(message);
+    }
+    // Supprimer les balises HTML <span data-ah="..."> et </span>
+    return text.replace(/<span[^>]*>/g, '').replace(/<\/span>/g, '').trim();
+}
+
 async function mapCommand(interaction, CONFIG, log, faireRequeteWrapper) {
     await interaction.deferReply();
 
@@ -146,68 +165,76 @@ async function mapCommand(interaction, CONFIG, log, faireRequeteWrapper) {
     }
 }
 
-async function dispatchesCommand(interaction, CONFIG, log, faireRequeteWrapper) {
-    await interaction.deferReply();
-    
-    try {
-        const obj = await faireRequeteWrapper('dispatches', CONFIG, {
-            cacheTtlMs: CONFIG.api.cacheTtlMs.dispatches
-        });
-        
-        if (!obj || obj.length === 0) {
-            const embed = new EmbedBuilder()
-                .setTitle('📜 Messages du Haut Commandement')
-                .setDescription('Aucun message disponible pour le moment.')
-                .setColor(0x388E3C)
-                .setTimestamp();
-            return interaction.editReply({ embeds: [embed] });
-        }
-        
-        const embed = new EmbedBuilder()
+function createDispatchesPayload(obj) {
+    let embed;
+    if (!obj || obj.length === 0) {
+        embed = new EmbedBuilder()
+            .setTitle('📜 Messages du Haut Commandement')
+            .setDescription('Aucun message disponible pour le moment.')
+            .setColor(0x388E3C)
+            .setTimestamp();
+    } else {
+        embed = new EmbedBuilder()
             .setTitle('📜 Messages du Haut Commandement')
             .setDescription(`${obj.length} message(s) récupéré(s)`)
             .setColor(0x388E3C)
             .setFooter({ text: 'HellDivers Assistant' })
             .setTimestamp();
-        
+
         obj.slice(0, 5).forEach(dispatch => {
             const date = new Date(dispatch.published);
             const relativeTime = `<t:${Math.floor(date.getTime() / 1000)}:R>`;
+            const message = getLocalizedDispatchMessage(dispatch.message);
             embed.addFields({
                 name: `📨 Message #${dispatch.id} • ${relativeTime}`,
-                value: dispatch.message.length > 1020 ? dispatch.message.substring(0, 1020) + '…' : dispatch.message,
+                value: message.length > 1020 ? message.substring(0, 1020) + '…' : message,
                 inline: false
             });
         });
-        
-        await interaction.editReply({ embeds: [embed] });
+    }
+
+    const refreshButton = new ButtonBuilder()
+        .setCustomId('refresh_dispatch')
+        .setLabel('🔄 Actualiser')
+        .setStyle(ButtonStyle.Primary);
+
+    const row = new ActionRowBuilder().addComponents(refreshButton);
+
+    return {
+        embeds: [embed],
+        components: [row]
+    };
+}
+
+async function dispatchesCommand(interaction, CONFIG, log, faireRequeteWrapper) {
+    await interaction.deferReply();
+
+    try {
+        const obj = await faireRequeteWrapper('dispatches', CONFIG, {
+            cacheTtlMs: CONFIG.api.cacheTtlMs.dispatches
+        });
+
+        const payload = createDispatchesPayload(obj);
+        await interaction.editReply(payload);
     } catch (error) {
         throw new Error(`Échec dispatches: ${error.message}`);
     }
 }
 
-async function ordreCommand(interaction, CONFIG, log, faireRequeteWrapper) {
-    await interaction.deferReply();
-    
-    try {
-        const obj = await faireRequeteWrapper('assignments', CONFIG, {
-            cacheTtlMs: CONFIG.api.cacheTtlMs.assignments
-        });
-        
-        if (!obj || obj.length === 0) {
-            const embed = new EmbedBuilder()
-                .setTitle('⭐ Ordre Majeur')
-                .setDescription('Aucun ordre majeur en cours.')
-                .setColor(0xFBC02D)
-                .setTimestamp();
-            return interaction.editReply({ embeds: [embed] });
-        }
-        
+function createOrdrePayload(obj) {
+    let embed;
+    if (!obj || obj.length === 0) {
+        embed = new EmbedBuilder()
+            .setTitle('⭐ Ordre Majeur')
+            .setDescription('Aucun ordre majeur en cours.')
+            .setColor(0xFBC02D)
+            .setTimestamp();
+    } else {
         const ordre = obj[0];
         const expirationTimestamp = Math.floor(new Date(ordre.expiration).getTime() / 1000);
         const publishedTimestamp = Math.floor(new Date(ordre.published).getTime() / 1000);
-        
-        const embed = new EmbedBuilder()
+
+        embed = new EmbedBuilder()
             .setTitle(`⭐ ${ordre.title}`)
             .setDescription(ordre.briefing)
             .setColor(0xFBC02D)
@@ -220,8 +247,31 @@ async function ordreCommand(interaction, CONFIG, log, faireRequeteWrapper) {
             )
             .setFooter({ text: 'HellDivers Assistant • Pour la Démocratie !' })
             .setTimestamp();
-        
-        await interaction.editReply({ embeds: [embed] });
+    }
+
+    const refreshButton = new ButtonBuilder()
+        .setCustomId('refresh_ordre')
+        .setLabel('🔄 Actualiser')
+        .setStyle(ButtonStyle.Primary);
+
+    const row = new ActionRowBuilder().addComponents(refreshButton);
+
+    return {
+        embeds: [embed],
+        components: [row]
+    };
+}
+
+async function ordreCommand(interaction, CONFIG, log, faireRequeteWrapper) {
+    await interaction.deferReply();
+
+    try {
+        const obj = await faireRequeteWrapper('assignments', CONFIG, {
+            cacheTtlMs: CONFIG.api.cacheTtlMs.assignments
+        });
+
+        const payload = createOrdrePayload(obj);
+        await interaction.editReply(payload);
     } catch (error) {
         throw new Error(`Échec ordre: ${error.message}`);
     }
@@ -386,11 +436,11 @@ async function helpCommand(interaction, CONFIG, log, faireRequeteWrapper, faireR
         .setTimestamp();
     
     const categories = {
-        '🗺️ Guerre Galactique': ['map', 'planete'],
-        '📜 Haut Commandement': ['dispatches', 'ordre'],
-        '⚙️ Utilitaires': ['status', 'help', 'reload', 'restart']
+        '🗺️ Guerre Galactique': ['map'],
+        '📜 Haut Commandement': ['dispatch', 'ordre'],
+        '⚙️ Utilitaires': ['help']
     };
-    
+
     for (const [category, cmdNames] of Object.entries(categories)) {
         const fields = cmdNames
             .map(name => commands.find(c => c.name === name))
@@ -400,19 +450,17 @@ async function helpCommand(interaction, CONFIG, log, faireRequeteWrapper, faireR
                 value: cmd.description,
                 inline: true
             }));
-        
+
         if (fields.length > 0) {
             embed.addFields({ name: category, value: '\u200B', inline: false });
             fields.forEach(f => embed.addFields(f));
         }
     }
-    
+
     embed.addFields({
         name: '💡 Astuces',
         value: [
-            '• Utilisez l\'autocomplétion sur `/planete` pour trouver une planète rapidement',
             '• Les données sont mises en cache (30s-60s) pour respecter les limites de l\'API',
-            '• `/reload` recharge la config sans redémarrer le bot',
             '• Toutes les commandes sont éphémères (visibles seulement par vous)'
         ].join('\n'),
         inline: false
@@ -500,5 +548,8 @@ module.exports = {
     createSlashCommandBuilder,
     commandHandlers,
     createProgressBar,
-    formatNumber
+    formatNumber,
+    createOrdrePayload,
+    createDispatchesPayload,
+    getLocalizedDispatchMessage
 };

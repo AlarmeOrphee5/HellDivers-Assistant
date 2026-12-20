@@ -3,6 +3,7 @@ const { planifierMessage } = require('./cron');
 const { faireRequete } = require('./api');
 const { genererImageGalaxie } = require('./galaxy');
 const { createCronLogger, logError, logCron } = require('./logger');
+const { getLocalizedDispatchMessage } = require('./commands');
 
 async function MessageMapComflit(canal, CONFIG, faireRequeteFn, failFast = false) {
     const log = createCronLogger().child({ job: 'mapConflit' });
@@ -58,7 +59,8 @@ async function MessageDispatchesST(canal, CONFIG, lireMemoire, ecrireMemoire, co
         const MemoireParsed = await lireMemoire(CONFIG.chemins.memoire);
         if (obj[0].id > MemoireParsed.dispatches) {
             const dateDeParution = time(new Date(obj[0].published), TimestampStyles.RelativeTime);
-            let contenuMessage = "## Message du haut commandement de la Super Terre : " + dateDeParution + " \n" + obj[0].message;
+            const message = getLocalizedDispatchMessage(obj[0].message);
+            let contenuMessage = "## Message du haut commandement de la Super Terre : " + dateDeParution + " \n" + message;
             contenuMessage = convertirTexteDiscord(contenuMessage);
             await canal.send(contenuMessage);
             await ecrireMemoire(CONFIG.chemins.memoire, "dispatches", obj[0].id);
