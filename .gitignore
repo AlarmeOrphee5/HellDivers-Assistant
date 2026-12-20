@@ -1,5 +1,7 @@
 node_modules/
 logs/
 config.json
-image/mapconflit.png
+config-template.json
+ecosystem.config.js
 data/
+tests/
