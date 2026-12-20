@@ -6,8 +6,6 @@
   "scripts": {
     "start": "node index.js",
     "dev": "node --watch index.js",
-    "test": "vitest run",
-    "test:watch": "vitest",
     "pm2:start": "pm2 start ecosystem.config.js --env production",
     "pm2:dev": "pm2 start ecosystem.config.js --env development",
     "pm2:stop": "pm2 stop helldivers-bot",
@@ -32,7 +30,5 @@
     "sharp": "^0.35.6",
     "zod": "^4.6.7"
   },
-  "devDependencies": {
-    "vitest": "^5.1.2"
-  }
+  "devDependencies": {}
 }
