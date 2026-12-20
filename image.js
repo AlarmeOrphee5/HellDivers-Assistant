@@ -216,7 +216,7 @@ async function dessinerLegende(imageBuffer, couleursFaction, imageWidth, imageHe
 }
 
 /**
- * Génère l'image complète de la galaxie (planètes + légende)
+ * Génère l'image complète de la galaxie (planètes + légende + cadre)
  */
 async function genererImageGalaxieComplete(baseImagePath, planetes, couleursFaction, config, outputPath) {
     // Charger l'image de base pour obtenir ses dimensions
@@ -270,12 +270,41 @@ async function genererImageGalaxieComplete(baseImagePath, planetes, couleursFact
     const legendeSVG = createOverlaySVG(imageWidth, imageHeight, legendeElements);
 
     // Étape 3: Composer tout en une passe
-    return sharp(baseImagePath)
+    let image = sharp(baseImagePath)
         .composite([
             { input: Buffer.from(planetesSVG), blend: 'over' },
             { input: Buffer.from(legendeSVG), blend: 'over' }
-        ])
-        .toFile(outputPath);
+        ]);
+
+    // Étape 4: Ajouter un cadre (bordure) autour de l'image, toujours présent
+    // que la carte vienne de la commande /map ou de l'envoi automatique cron.
+    const bordure = config.parametresImage.bordure ?? 10;
+    const couleurBordure = config.parametresImage.couleurBordure
+        ? parseCouleurInt(config.parametresImage.couleurBordure)
+        : { r: 26, g: 26, b: 46 }; // #1A1A2E (couleur de l'embed)
+
+    image = image.extend({
+        top: bordure,
+        bottom: bordure,
+        left: bordure,
+        right: bordure,
+        background: couleurBordure
+    });
+
+    return image.toFile(outputPath);
+}
+
+/**
+ * Convertit une couleur hex (0xRRGGBB ou 0xRRGGBBAA) en objet { r, g, b, alpha? } pour sharp.
+ */
+function parseCouleurInt(color) {
+    const s = String(color).replace('#', '').replace(/^0x/, '');
+    const hex = s.slice(0, 6).padStart(6, '0');
+    return {
+        r: parseInt(hex.slice(0, 2), 16),
+        g: parseInt(hex.slice(2, 4), 16),
+        b: parseInt(hex.slice(4, 6), 16)
+    };
 }
 
 module.exports = {

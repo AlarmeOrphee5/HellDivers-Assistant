@@ -18,7 +18,9 @@ const ConfigSchema = z.object({
     }),
     parametresImage: z.object({
         rayon: z.number().int().positive().default(10),
-        tailleImage: z.number().int().positive().max(2000).default(1400)
+        tailleImage: z.number().int().positive().max(2000).default(1400),
+        bordure: z.number().int().nonnegative().default(10),
+        couleurBordure: z.string().regex(/^0x[0-9A-Fa-f]{6,8}$/).default('0x1A1A2EFF')
     }),
     api: z.object({
         baseUrl: z.string().url().default('https://api.helldivers2.dev/api/v1'),
@@ -70,7 +72,9 @@ const InternalConfigSchema = z.object({
     }),
     parametresImage: z.object({
         rayon: z.number(),
-        tailleImage: z.number()
+        tailleImage: z.number(),
+        bordure: z.number(),
+        couleurBordure: z.string()
     }),
     parametresDiscord: z.object({
         nom_salon: z.string(),

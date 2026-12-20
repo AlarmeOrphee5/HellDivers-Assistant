@@ -19,7 +19,7 @@ async function MessageMapComflit(canal, CONFIG, faireRequeteFn, failFast = false
             .setDescription('Positions actuelles des planètes par faction')
             .setColor(0x1A1A2E)
             .setImage('attachment://galaxyMap.png')
-            .setFooter({ text: 'HellDivers Assistant • Données: api.helldivers2.dev' })
+            .setFooter({ text: 'HellDivers Assistant' })
             .setTimestamp();
 
         const refreshButton = new ButtonBuilder()
