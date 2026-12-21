@@ -116,6 +116,38 @@ function createSquareSVG(x, y, size, color) {
 }
 
 /**
+ * Dessine une flèche (ligne + tête) via SVG overlay
+ * @param {number} x1 - X de départ
+ * @param {number} y1 - Y de départ
+ * @param {number} x2 - X d'arrivée
+ * @param {number} y2 - Y d'arrivée
+ * @param {number|string} color - Couleur de la flèche
+ * @param {number} epaisseur - Épaisseur de la ligne
+ * @param {number} tailleTete - Taille de la tête de flèche
+ */
+function createArrowSVG(x1, y1, x2, y2, color, epaisseur = 3, tailleTete = 12) {
+    const { hex, alpha } = parseCouleur(color);
+    const dx = x2 - x1;
+    const dy = y2 - y1;
+    const angle = Math.atan2(dy, dx);
+
+    // Ligne
+    const ligne = `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${hex}" stroke-width="${epaisseur}" stroke-opacity="${alpha}" />`;
+
+    // Tête de flèche (triangle à l'extrémité)
+    const xPointe = x2;
+    const yPointe = y2;
+    const x1Aile = x2 - tailleTete * Math.cos(angle - 0.4);
+    const y1Aile = y2 - tailleTete * Math.sin(angle - 0.4);
+    const x2Aile = x2 - tailleTete * Math.cos(angle + 0.4);
+    const y2Aile = y2 - tailleTete * Math.sin(angle + 0.4);
+
+    const tete = `<polygon points="${xPointe},${yPointe} ${x1Aile},${y1Aile} ${x2Aile},${y2Aile}" fill="${hex}" fill-opacity="${alpha}" />`;
+
+    return `<g>${ligne}${tete}</g>`;
+}
+
+/**
  * Dessine du texte via SVG overlay.
  * Le texte est converti en tracé vectoriel (<path>) avec opentype.js :
  * le rendu ne dépend plus des polices système vues par librsvg.
@@ -216,10 +248,11 @@ async function dessinerLegende(imageBuffer, couleursFaction, imageWidth, imageHe
 }
 
 /**
- * Génère l'image complète de la galaxie (planètes + station(s) spatiale(s) + légende + cadre)
+ * Génère l'image complète de la galaxie (planètes + station(s) spatiale(s) + attaques + légende + cadre)
  * @param {Array|null} stationPositions - Tableau de { x, y } en pixels absolus, ou null
+ * @param {Array|null} attaques - Tableau de { from: {x,y}, to: {x,y} }, ou null
  */
-async function genererImageGalaxieComplete(baseImagePath, planetes, couleursFaction, config, outputPath, stationPositions = null) {
+async function genererImageGalaxieComplete(baseImagePath, planetes, couleursFaction, config, outputPath, stationPositions = null, attaques = null) {
     // Charger l'image de base pour obtenir ses dimensions
     const baseImage = sharp(baseImagePath);
     const metadata = await baseImage.metadata();
@@ -227,11 +260,21 @@ async function genererImageGalaxieComplete(baseImagePath, planetes, couleursFact
 
     const rayon = config.parametresImage.rayon;
     const couleurStation = config.parametresImage.couleurStationSpatiale ?? 0x808080FF;
+    const couleurAttaque = 0xB22222CC; // rouge feu plus sombre et semi-transparent (moins pétant)
 
-    // Étape 1: Dessiner les planètes
-    const elements = planetes.map(p => createCircleSVG(p.x, p.y, rayon, p.couleur));
+    // Étape 1: Dessiner les flèches d'invasion (derrière les planètes pour rester lisible)
+    const elements = [];
+    if (attaques && Array.isArray(attaques)) {
+        for (const att of attaques) {
+            // Ligne plus épaisse et tête plus grande pour bien voir le sens de l'attaque
+            elements.push(createArrowSVG(att.from.x, att.from.y, att.to.x, att.to.y, couleurAttaque, 4, 18));
+        }
+    }
 
-    // Dessiner le(s) point(s) de station spatiale (DSS) au-dessus de leur(s) planète(s)
+    // Étape 2: Dessiner les planètes
+    planetes.forEach(p => elements.push(createCircleSVG(p.x, p.y, rayon, p.couleur)));
+
+    // Étape 3: Dessiner le(s) point(s) de station spatiale (DSS) au-dessus de leur(s) planète(s)
     // Le point est plus petit que celui d'une planète normale pour rester discret
     if (stationPositions && Array.isArray(stationPositions)) {
         for (const pos of stationPositions) {

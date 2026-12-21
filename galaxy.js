@@ -12,28 +12,50 @@ async function recupPlanette(largeur, hauteur, CONFIG, faireRequeteFn, failFast 
         if (!obj || obj.length === 0) return [];
         let listeplanette = [];
         obj.forEach(planetteDetails => {
-            if (planetteDetails.position && 
-                typeof planetteDetails.position.x === 'number' && 
+            if (planetteDetails.position &&
+                typeof planetteDetails.position.x === 'number' &&
                 typeof planetteDetails.position.y === 'number') {
                 const xAbsolu = ((planetteDetails.position.x + 1) / 2) * largeur;
                 const yAbsolu = ((-planetteDetails.position.y + 1) / 2) * hauteur;
-                
+
                 // Convertir la couleur hex string en nombre (config.json stocke des strings)
                 const couleurHex = CONFIG.couleursFaction[planetteDetails.currentOwner];
                 const couleur = typeof couleurHex === 'string' ? parseInt(couleurHex, 16) : (couleurHex || 0x000000FF);
-                
-                let newP = {
-                    x: xAbsolu, 
-                    y: yAbsolu, 
+
+                listeplanette.push({
+                    x: xAbsolu,
+                    y: yAbsolu,
                     couleur: couleur,
-                };
-                listeplanette.push(newP);
+                    index: planetteDetails.index,          // identifiant numérique court (utilisé dans attacking)
+                    hash: planetteDetails.hash,              // hash unique de la planète
+                    attacking: planetteDetails.attacking || [] // IDs (index) des planètes qui l'attaquent
+                });
             }
         });
         return listeplanette;
     } catch (error) {
         throw new Error("Erreur survenue dans recupPlanette : " + error);
     }
+}
+
+/**
+ * Construit la liste des flèches d'attaque : { from: {x,y}, to: {x,y} }
+ * Une flèche part de la planète attaquante vers la planète ciblée.
+ */
+function construireAttaques(planetes) {
+    const attaques = [];
+    const indexParIndex = new Map();
+    planetes.forEach(p => indexParIndex.set(p.index, p));
+
+    planetes.forEach(cible => {
+        (cible.attacking || []).forEach(indexAttaquant => {
+            const source = indexParIndex.get(indexAttaquant);
+            if (source) {
+                attaques.push({ from: { x: source.x, y: source.y }, to: { x: cible.x, y: cible.y } });
+            }
+        });
+    });
+    return attaques;
 }
 
 /**
@@ -89,14 +111,20 @@ async function genererImageGalaxie(CONFIG, faireRequeteFn, failFast = false) {
             recupStationsSpatiales(taille, taille, CONFIG, faireRequeteFn, failFast)
         ]);
 
-        // Générer l'image complète avec Sharp (planètes + station(s) spatiale(s) + légende en une passe)
+        // Construire les flèches d'attaque entre planètes
+        const attaques = construireAttaques(planetes);
+
+        console.log("[galaxy.js] Flèches d'attaque détectées :", attaques.length);
+
+        // Générer l'image complète avec Sharp (planètes + attaques + station(s) spatiale(s) + légende en une passe)
         await genererImageGalaxieComplete(
             CONFIG.chemins.fondImage,
             planetes,
             CONFIG.couleursFaction,
             CONFIG,
             CONFIG.chemins.imageGeneree,
-            stationPositions
+            stationPositions,
+            attaques
         );
 
         return CONFIG.chemins.imageGeneree;
@@ -109,6 +137,7 @@ module.exports = {
     recupPlanette,
     recupStationsSpatiales,
     recupStationSpatiale: recupStationsSpatiales, // alias pour compatibilité
+    construireAttaques,
     convertirTexteDiscord,
     genererImageGalaxie
 };
