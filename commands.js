@@ -181,7 +181,7 @@ function createDispatchesPayload(obj) {
             .setFooter({ text: 'HellDivers Assistant' })
             .setTimestamp();
 
-        obj.slice(0, 5).forEach(dispatch => {
+        obj.slice(0, 3).forEach(dispatch => {
             const date = new Date(dispatch.published);
             const relativeTime = `<t:${Math.floor(date.getTime() / 1000)}:R>`;
             const message = getLocalizedDispatchMessage(dispatch.message);

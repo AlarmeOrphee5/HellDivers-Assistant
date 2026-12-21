@@ -1,8 +1,6 @@
 const { faireRequete } = require('./api');
 const { genererImageGalaxieComplete } = require('./image');
 
-console.log("[galaxy.js] Fichier config résolu :", require.resolve('./config.json'));
-
 async function recupPlanette(largeur, hauteur, CONFIG, faireRequeteFn, failFast = false) {
     try {
         const obj = await faireRequeteFn('planets', CONFIG, {
@@ -64,15 +62,17 @@ function construireAttaques(planetes) {
  */
 async function recupStationsSpatiales(largeur, hauteur, CONFIG, faireRequeteFn, failFast = false) {
     try {
-        console.log("[galaxy.js] === Recherche station(s) spatiale(s) ===");
-        console.log("[galaxy.js] URL appelée :", CONFIG.api.baseUrl + CONFIG.api.endpoints['spaceStations']);
+        const endpoint = CONFIG.api.endpoints['spaceStations'];
+        if (!endpoint) {
+            console.error("[galaxy.js] L'endpoint 'spaceStations' est manquant dans config.json (api.endpoints).");
+            console.error("[galaxy.js] Ajoutez : \"spaceStations\": \"/api/v2/space-stations\"");
+            return [];
+        }
 
         const obj = await faireRequeteFn('spaceStations', CONFIG, {
             cacheTtlMs: CONFIG.api.cacheTtlMs.default,
             failFast: failFast
         });
-
-        console.log("[galaxy.js] Résultat raw space-stations :", JSON.stringify(obj, null, 2));
 
         if (!obj || obj.length === 0) return [];
 
@@ -113,8 +113,6 @@ async function genererImageGalaxie(CONFIG, faireRequeteFn, failFast = false) {
 
         // Construire les flèches d'attaque entre planètes
         const attaques = construireAttaques(planetes);
-
-        console.log("[galaxy.js] Flèches d'attaque détectées :", attaques.length);
 
         // Générer l'image complète avec Sharp (planètes + attaques + station(s) spatiale(s) + légende en une passe)
         await genererImageGalaxieComplete(
