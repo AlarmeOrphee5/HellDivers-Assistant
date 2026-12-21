@@ -216,18 +216,29 @@ async function dessinerLegende(imageBuffer, couleursFaction, imageWidth, imageHe
 }
 
 /**
- * Génère l'image complète de la galaxie (planètes + légende + cadre)
+ * Génère l'image complète de la galaxie (planètes + station(s) spatiale(s) + légende + cadre)
+ * @param {Array|null} stationPositions - Tableau de { x, y } en pixels absolus, ou null
  */
-async function genererImageGalaxieComplete(baseImagePath, planetes, couleursFaction, config, outputPath) {
+async function genererImageGalaxieComplete(baseImagePath, planetes, couleursFaction, config, outputPath, stationPositions = null) {
     // Charger l'image de base pour obtenir ses dimensions
     const baseImage = sharp(baseImagePath);
     const metadata = await baseImage.metadata();
     const { width: imageWidth, height: imageHeight } = metadata;
 
     const rayon = config.parametresImage.rayon;
+    const couleurStation = config.parametresImage.couleurStationSpatiale ?? 0x808080FF;
 
     // Étape 1: Dessiner les planètes
     const elements = planetes.map(p => createCircleSVG(p.x, p.y, rayon, p.couleur));
+
+    // Dessiner le(s) point(s) de station spatiale (DSS) au-dessus de leur(s) planète(s)
+    // Le point est plus petit que celui d'une planète normale pour rester discret
+    if (stationPositions && Array.isArray(stationPositions)) {
+        for (const pos of stationPositions) {
+            elements.push(createCircleSVG(pos.x, pos.y, Math.max(4, rayon / 2), couleurStation));
+        }
+    }
+
     const planetesSVG = createOverlaySVG(imageWidth, imageHeight, elements);
 
     // Étape 2: Préparer la légende

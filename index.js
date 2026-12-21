@@ -17,6 +17,9 @@ const log = logger.child({ module: 'index' });
 // Valider la config au démarrage
 const CONFIG = validateConfig(config);
 
+console.log("[index.js] Fichier config résolu :", require.resolve('./config.json'));
+console.log("[index.js] ENDPOINTS après validation :", JSON.stringify(CONFIG.api.endpoints));
+
 log.info({ 
     node_version: process.version,
     platform: process.platform,

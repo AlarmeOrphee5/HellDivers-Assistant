@@ -20,14 +20,16 @@ const ConfigSchema = z.object({
         rayon: z.number().int().positive().default(10),
         tailleImage: z.number().int().positive().max(2000).default(1400),
         bordure: z.number().int().nonnegative().default(10),
-        couleurBordure: z.string().regex(/^0x[0-9A-Fa-f]{6,8}$/).default('0x1A1A2EFF')
+        couleurBordure: z.string().regex(/^0x[0-9A-Fa-f]{6,8}$/).default('0x1A1A2EFF'),
+        couleurStationSpatiale: z.string().regex(/^0x[0-9A-Fa-f]{6,8}$/).default('0x808080FF')
     }),
     api: z.object({
         baseUrl: z.string().url().default('https://api.helldivers2.dev/api/v1'),
         endpoints: z.object({
             planets: z.string().startsWith('/').default('/planets'),
             dispatches: z.string().startsWith('/').default('/dispatches'),
-            assignments: z.string().startsWith('/').default('/assignments')
+            assignments: z.string().startsWith('/').default('/assignments'),
+            spaceStations: z.string().startsWith('/').default('/space-stations')
         }),
         headers: z.object({
             'X-Super-Client': z.string().default('Discord-HellDivers-Linker-LCQL'),
@@ -74,7 +76,8 @@ const InternalConfigSchema = z.object({
         rayon: z.number(),
         tailleImage: z.number(),
         bordure: z.number(),
-        couleurBordure: z.string()
+        couleurBordure: z.string(),
+        couleurStationSpatiale: z.string()
     }),
     parametresDiscord: z.object({
         nom_salon: z.string(),
@@ -85,7 +88,8 @@ const InternalConfigSchema = z.object({
         endpoints: z.object({
             planets: z.string(),
             dispatches: z.string(),
-            assignments: z.string()
+            assignments: z.string(),
+            spaceStations: z.string()
         }),
         headers: z.record(z.string()),
         timeoutMs: z.number(),
